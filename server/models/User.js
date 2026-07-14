@@ -8,6 +8,14 @@ const UserSchema = new mongoose.Schema({
   googleId: { type: String, index: true },
   avatar: String,
   phone: String,
+  addresses: [{
+    _id: { type: String },
+    label: { type: String, default: 'Home' },
+    name: String,
+    phone: String,
+    line1: String, line2: String, city: String, state: String, pincode: String, country: { type: String, default: 'India' },
+    isDefault: { type: Boolean, default: false },
+  }],
   address: {
     line1: String, line2: String, city: String, state: String, pincode: String, country: { type: String, default: 'India' },
   },

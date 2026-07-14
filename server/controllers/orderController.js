@@ -71,8 +71,8 @@ export async function adminUpdateOrderStatus(request, { id }) {
   if (orderStatus) order.orderStatus = orderStatus;
   if (paymentStatus) order.paymentStatus = paymentStatus;
 
-  // Deduct stock ONCE when order is dispatched (Out for Delivery)
-  if (orderStatus === 'Out for Delivery' && !order.stockDeducted && order.items?.length) {
+  // Deduct stock ONCE when order is Delivered
+  if (orderStatus === 'Delivered' && !order.stockDeducted && order.items?.length) {
     const bulkOps = order.items.map((it) => ({
       updateOne: { filter: { _id: it.productId }, update: { $inc: { stock: -it.quantity } } },
     }));

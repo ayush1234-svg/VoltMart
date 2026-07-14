@@ -82,5 +82,46 @@ export async function me(request) {
   await connectDB();
   const user = await User.findById(auth.id).lean();
   if (!user) return bad('User not found', 404);
-  return ok({ user: { id: user._id, name: user.name, email: user.email, role: user.role, phone: user.phone || null, avatar: user.avatar || null, address: user.address || null } });
+  return ok({ user: { id: user._id, name: user.name, email: user.email, role: user.role, phone: user.phone || null, avatar: user.avatar || null, address: user.address || null, addresses: user.addresses || [] } });
+}
+
+export async function addAddress(request) {
+  const auth = getAuthUser(request);
+  if (!auth) return bad('Unauthorized', 401);
+  await connectDB();
+  const body = await request.json();
+  const user = await User.findById(auth.id);
+  if (!user) return bad('User not found', 404);
+  const newAddr = {
+    _id: (await import('crypto')).randomUUID(),
+    label: body.label || 'Home',
+    name: body.name || user.name,
+    phone: body.phone || user.phone,
+    line1: body.line1, line2: body.line2 || '', city: body.city, state: body.state || '', pincode: body.pincode, country: body.country || 'India',
+    isDefault: !user.addresses?.length,
+  };
+  user.addresses = [...(user.addresses || []), newAddr];
+  await user.save();
+  return ok({ addresses: user.addresses });
+}
+
+export async function deleteAddress(request, { id }) {
+  const auth = getAuthUser(request);
+  if (!auth) return bad('Unauthorized', 401);
+  await connectDB();
+  const user = await User.findById(auth.id);
+  if (!user) return bad('User not found', 404);
+  user.addresses = (user.addresses || []).filter((a) => a._id !== id);
+  await user.save();
+  return ok({ addresses: user.addresses });
+}
+
+export async function publicStats() {
+  await connectDB();
+  const [productsCount, customersCount, ordersCount] = await Promise.all([
+    (await import('@/server/models/Product.js')).Product.countDocuments({ status: 'active' }),
+    User.countDocuments({ role: 'customer' }),
+    (await import('@/server/models/Order.js')).Order.countDocuments(),
+  ]);
+  return ok({ stats: { products: productsCount, customers: customersCount, orders: ordersCount } });
 }

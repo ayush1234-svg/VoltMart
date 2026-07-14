@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState, useMemo } from 'react';
+import { useSearchParams, useRouter } from 'next/navigation';
 import Navbar from '@/components/customer/Navbar';
 import Footer from '@/components/customer/Footer';
 import ProductCard from '@/components/customer/ProductCard';
@@ -11,11 +12,13 @@ import { Search, SlidersHorizontal, PackageX } from 'lucide-react';
 const PAGE_SIZE = 8;
 
 export default function ProductsPage() {
+  const params = useSearchParams();
+  const router = useRouter();
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [query, setQuery] = useState('');
-  const [category, setCategory] = useState('all');
+  const [query, setQuery] = useState(params.get('q') || '');
+  const [category, setCategory] = useState(params.get('category') || 'all');
   const [priceRange, setPriceRange] = useState(300000);
   const [sort, setSort] = useState('popular');
   const [page, setPage] = useState(1);
@@ -23,6 +26,14 @@ export default function ProductsPage() {
   useEffect(() => {
     api.categories().then((d) => setCategories(d.categories || [])).catch(() => {});
   }, []);
+
+  // Sync from URL when it changes
+  useEffect(() => {
+    const urlCat = params.get('category') || 'all';
+    const urlQ = params.get('q') || '';
+    setCategory(urlCat);
+    setQuery(urlQ);
+  }, [params]);
 
   useEffect(() => {
     setLoading(true);
@@ -33,6 +44,14 @@ export default function ProductsPage() {
     setPage(1);
   }, [query, category, priceRange, sort]);
 
+  const setCat = (slug) => {
+    setCategory(slug);
+    const qs = new URLSearchParams();
+    if (slug !== 'all') qs.set('category', slug);
+    if (query) qs.set('q', query);
+    router.replace('/products' + (qs.toString() ? '?' + qs.toString() : ''));
+  };
+
   const totalPages = Math.max(1, Math.ceil(products.length / PAGE_SIZE));
   const paged = products.slice((page-1)*PAGE_SIZE, page*PAGE_SIZE);
 
@@ -42,7 +61,7 @@ export default function ProductsPage() {
       <div className="max-w-7xl mx-auto px-4 py-8">
         <div className="mb-8">
           <h1 className="text-3xl font-bold">All Products</h1>
-          <p className="text-slate-500 text-sm mt-1">Showing {products.length} products</p>
+          <p className="text-slate-500 text-sm mt-1">Showing {products.length} products{category !== 'all' ? ` in ${category}` : ''}</p>
         </div>
 
         <div className="grid lg:grid-cols-[280px_1fr] gap-6">
@@ -58,9 +77,9 @@ export default function ProductsPage() {
               <div className="mb-4">
                 <label className="text-xs font-medium text-slate-500 uppercase tracking-wide">Category</label>
                 <div className="mt-2 space-y-1">
-                  <button onClick={() => setCategory('all')} className={`w-full text-left px-3 py-2 rounded-lg text-sm ${category==='all' ? 'bg-slate-900 text-white' : 'hover:bg-slate-100'}`}>All Categories</button>
+                  <button onClick={() => setCat('all')} className={`w-full text-left px-3 py-2 rounded-lg text-sm ${category==='all' ? 'bg-slate-900 text-white' : 'hover:bg-slate-100'}`}>All Categories</button>
                   {categories.map((c) => (
-                    <button key={c.id} onClick={() => setCategory(c.slug)} className={`w-full text-left px-3 py-2 rounded-lg text-sm flex justify-between items-center ${category===c.slug ? 'bg-slate-900 text-white' : 'hover:bg-slate-100'}`}>
+                    <button key={c.id} onClick={() => setCat(c.slug)} className={`w-full text-left px-3 py-2 rounded-lg text-sm flex justify-between items-center ${category===c.slug ? 'bg-slate-900 text-white' : 'hover:bg-slate-100'}`}>
                       <span>{c.name}</span><span className="text-xs opacity-70">{c.count}</span>
                     </button>
                   ))}

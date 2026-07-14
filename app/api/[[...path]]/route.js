@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { ok, bad, requireAuth, requireAdmin } from '@/server/middleware/auth.js';
-import { register, login, adminLogin, logout, googleAuth, me } from '@/server/controllers/authController.js';
+import { register, login, adminLogin, logout, googleAuth, me, addAddress, deleteAddress, publicStats } from '@/server/controllers/authController.js';
 import { listProducts, getProduct, listCategories, adminCreateProduct, adminUpdateProduct, adminDeleteProduct, adminListInventory, adminUpdateInventory } from '@/server/controllers/productController.js';
 import { createOrder, listMyOrders, adminListOrders, adminUpdateOrderStatus, dashboardStats, adminListCustomers, adminListPayments } from '@/server/controllers/orderController.js';
 import { createPaymentOrder, verifyPayment } from '@/server/controllers/paymentController.js';
@@ -23,8 +23,11 @@ async function router(request, method) {
       if (p1 === 'auth' && p2 === 'google' && method === 'POST') return googleAuth(request);
       if (p1 === 'auth' && p2 === 'logout' && method === 'POST') return logout(request);
       if (p1 === 'auth' && p2 === 'me' && method === 'GET') return me(request);
+      if (p1 === 'auth' && p2 === 'addresses' && !p3 && method === 'POST') return addAddress(request);
+      if (p1 === 'auth' && p2 === 'addresses' && p3 && method === 'DELETE') return deleteAddress(request, { id: p3 });
     }
     if (p1 === 'admin' && p2 === 'login' && method === 'POST') return adminLogin(request);
+    if (p1 === 'stats' && method === 'GET') return publicStats(request);
 
     // Products
     if (p1 === 'products' && !p2 && method === 'GET') return listProducts(request);
