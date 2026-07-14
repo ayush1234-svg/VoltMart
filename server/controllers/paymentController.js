@@ -39,9 +39,12 @@ export async function verifyPayment(request, { user }) {
   order.razorpaySignature = razorpay_signature;
   await order.save();
 
-  // Reduce stock
-  for (const it of order.items) {
-    await Product.updateOne({ _id: it.productId }, { $inc: { stock: -it.quantity } });
+  // Reduce stock (bulk write to avoid N+1)
+  if (order.items?.length) {
+    const bulkOps = order.items.map((it) => ({
+      updateOne: { filter: { _id: it.productId }, update: { $inc: { stock: -it.quantity } } },
+    }));
+    await Product.bulkWrite(bulkOps);
   }
 
   // Create payment record
