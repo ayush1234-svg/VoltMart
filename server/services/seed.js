@@ -25,11 +25,13 @@ export async function ensureSeed() {
   if (uc === 0) {
     const adminPw = await hashPassword('admin123');
     await User.create({ _id: 'admin-1', name: 'Admin User', email: 'admin@voltmart.in', password: adminPw, role: 'admin', avatar: 'https://i.pravatar.cc/150?img=68' });
-    // Seed some customers (no password - only for admin views)
-    for (const c of seedCustomers) {
-      const exists = await User.findOne({ email: c.email });
-      if (!exists) await User.create({ _id: c.id, name: c.name, email: c.email, phone: c.phone, avatar: c.avatar, status: c.status, role: 'customer' });
-    }
+    // Seed some customers (no password - only for admin views) - bulk insert to avoid N+1
+    const emails = seedCustomers.map((c) => c.email);
+    const existing = new Set((await User.find({ email: { $in: emails } }).select('email').lean()).map((u) => u.email));
+    const toInsert = seedCustomers.filter((c) => !existing.has(c.email)).map((c) => ({
+      _id: c.id, name: c.name, email: c.email, phone: c.phone, avatar: c.avatar, status: c.status, role: 'customer',
+    }));
+    if (toInsert.length) await User.insertMany(toInsert);
   }
   seeded = true;
 }
