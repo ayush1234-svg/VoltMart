@@ -1,18 +1,16 @@
 'use client';
+import { AuthProvider } from '@/lib/auth-context';
+import { CartProvider } from '@/lib/cart-context';
+import Script from 'next/script';
 
-// Client-only context wrapper. QueryClient is created once at module load.
-
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      staleTime: 60_000,
-      refetchOnWindowFocus: false,
-    },
-  },
-});
-
-export function Providers({ children }) {
-  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+export default function Providers({ children }) {
+  return (
+    <AuthProvider>
+      <CartProvider>
+        <Script src="https://accounts.google.com/gsi/client" strategy="afterInteractive" />
+        <Script src="https://checkout.razorpay.com/v1/checkout.js" strategy="afterInteractive" />
+        {children}
+      </CartProvider>
+    </AuthProvider>
+  );
 }

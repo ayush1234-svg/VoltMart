@@ -1,20 +1,29 @@
+'use client';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Truck, ShieldCheck, RotateCcw, Headphones as HP, Star, ChevronRight } from 'lucide-react';
 import Navbar from '@/components/customer/Navbar';
 import Footer from '@/components/customer/Footer';
 import ProductCard from '@/components/customer/ProductCard';
 import { Badge } from '@/components/ui/atoms';
-import { products, categories, offers, testimonials, brands } from '@/lib/dummy-data';
+import { api } from '@/lib/api';
+import { offers, testimonials, brands } from '@/lib/dummy-data';
 
 export default function HomePage() {
+  const [products, setProducts] = useState([]);
+  const [categories, setCategories] = useState([]);
+
+  useEffect(() => {
+    api.listProducts().then((d) => setProducts(d.products || [])).catch(() => {});
+    api.categories().then((d) => setCategories(d.categories || [])).catch(() => {});
+  }, []);
+
   const featured = products.slice(0, 8);
-  const newArrivals = products.filter((p) => p.tags?.includes('new')).slice(0, 4);
 
   return (
     <div>
       <Navbar />
 
-      {/* Hero */}
       <section className="relative overflow-hidden">
         <div className="absolute inset-0 bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950" />
         <div className="absolute inset-0 opacity-30" style={{ backgroundImage: 'radial-gradient(circle at 20% 20%, rgba(249,115,22,0.35), transparent 40%), radial-gradient(circle at 80% 60%, rgba(99,102,241,0.4), transparent 40%)' }} />
@@ -45,7 +54,6 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Trust bar */}
       <section className="bg-white border-b border-slate-100">
         <div className="max-w-7xl mx-auto px-4 py-6 grid grid-cols-2 md:grid-cols-4 gap-4">
           {[{ icon: Truck, t: 'Free Delivery', s: 'Orders above ₹499' },{ icon: ShieldCheck, t: '100% Genuine', s: 'Authorized retailer' },{ icon: RotateCcw, t: 'Easy Returns', s: '7-day return policy' },{ icon: HP, t: '24/7 Support', s: 'Dedicated help' }].map(({ icon: Icon, t, s }) => (
@@ -57,7 +65,6 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Categories */}
       <section className="max-w-7xl mx-auto px-4 py-12">
         <div className="flex items-end justify-between mb-6">
           <div><h2 className="text-2xl md:text-3xl font-bold">Shop by Category</h2><p className="text-slate-500 text-sm mt-1">Explore our wide selection</p></div>
@@ -78,7 +85,6 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Offers */}
       <section className="max-w-7xl mx-auto px-4 py-6">
         <div className="grid md:grid-cols-3 gap-4">
           {offers.map((o) => (
@@ -94,7 +100,6 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Featured products */}
       <section className="max-w-7xl mx-auto px-4 py-12">
         <div className="flex items-end justify-between mb-6">
           <div><h2 className="text-2xl md:text-3xl font-bold">Featured Products</h2><p className="text-slate-500 text-sm mt-1">Handpicked bestsellers</p></div>
@@ -105,7 +110,6 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Brands */}
       <section className="max-w-7xl mx-auto px-4 py-8">
         <h2 className="text-center text-2xl md:text-3xl font-bold mb-2">Popular Brands</h2>
         <p className="text-center text-slate-500 mb-8 text-sm">Trusted by millions worldwide</p>
@@ -118,7 +122,6 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Testimonials */}
       <section className="bg-white py-12">
         <div className="max-w-7xl mx-auto px-4">
           <h2 className="text-center text-2xl md:text-3xl font-bold mb-2">What Customers Say</h2>

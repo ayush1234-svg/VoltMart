@@ -1,9 +1,24 @@
+'use client';
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import AdminShell from '@/components/admin/AdminShell';
-import { Badge, Card } from '@/components/ui/atoms';
+import { Badge, Card, Skeleton } from '@/components/ui/atoms';
 import { IndianRupee, TrendingUp, CreditCard, Wallet } from 'lucide-react';
-import { payments, formatINR } from '@/lib/dummy-data';
+import { api, formatINR } from '@/lib/api';
+import { useAuth } from '@/lib/auth-context';
 
 export default function AdminPaymentsPage() {
+  const { user, loading: authLoading } = useAuth();
+  const router = useRouter();
+  const [payments, setPayments] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (authLoading) return;
+    if (!user || user.role !== 'admin') { router.push('/admin/login'); return; }
+    api.adminPayments().then((d) => setPayments(d.payments || [])).catch(()=>{}).finally(()=>setLoading(false));
+  }, [user, authLoading]);
+
   const paid = payments.filter((p) => p.status === 'Paid').reduce((s, p) => s + p.amount, 0);
   const pending = payments.filter((p) => p.status === 'Pending').reduce((s, p) => s + p.amount, 0);
   const refunded = payments.filter((p) => p.status === 'Refunded').reduce((s, p) => s + p.amount, 0);
@@ -29,10 +44,12 @@ export default function AdminPaymentsPage() {
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {payments.map((p) => (
+            {loading ? Array.from({length:4}).map((_,i)=><tr key={i}><td colSpan="7" className="p-3"><Skeleton className="h-8" /></td></tr>) : payments.length === 0 ? (
+              <tr><td colSpan="7" className="py-8 text-center text-slate-400">No payments yet</td></tr>
+            ) : payments.map((p) => (
               <tr key={p.id} className="hover:bg-slate-50">
                 <td className="px-4 py-3 font-mono text-xs">{p.id}</td>
-                <td className="px-4 py-3 font-semibold">{p.orderId}</td>
+                <td className="px-4 py-3 font-semibold">{(p.orderId || '').slice(0, 8)}</td>
                 <td className="px-4 py-3">{p.customer}</td>
                 <td className="px-4 py-3 font-bold">{formatINR(p.amount)}</td>
                 <td className="px-4 py-3"><span className="inline-flex items-center gap-1 text-slate-700"><CreditCard className="h-3.5 w-3.5" /> {p.method}</span></td>

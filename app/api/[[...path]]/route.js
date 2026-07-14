@@ -1,104 +1,80 @@
-import { MongoClient } from 'mongodb'
-import { v4 as uuidv4 } from 'uuid'
-import { NextResponse } from 'next/server'
+import { NextResponse } from 'next/server';
+import { ok, bad, requireAuth, requireAdmin } from '@/server/middleware/auth.js';
+import { register, login, adminLogin, logout, googleAuth, me } from '@/server/controllers/authController.js';
+import { listProducts, getProduct, listCategories, adminCreateProduct, adminUpdateProduct, adminDeleteProduct, adminListInventory, adminUpdateInventory } from '@/server/controllers/productController.js';
+import { createOrder, listMyOrders, adminListOrders, adminUpdateOrderStatus, dashboardStats, adminListCustomers, adminListPayments } from '@/server/controllers/orderController.js';
+import { createPaymentOrder, verifyPayment } from '@/server/controllers/paymentController.js';
 
-// MongoDB connection
-let client
-let db
+export const dynamic = 'force-dynamic';
 
-async function connectToMongo() {
-  if (!client) {
-    client = new MongoClient(process.env.MONGO_URL)
-    await client.connect()
-    db = client.db(process.env.DB_NAME)
-  }
-  return db
-}
-
-// Helper function to handle CORS
-function handleCORS(response) {
-  response.headers.set('Access-Control-Allow-Origin', process.env.CORS_ORIGINS || '*')
-  response.headers.set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS')
-  response.headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization')
-  response.headers.set('Access-Control-Allow-Credentials', 'true')
-  return response
-}
-
-// OPTIONS handler for CORS
-export async function OPTIONS() {
-  return handleCORS(new NextResponse(null, { status: 200 }))
-}
-
-// Route handler function
-async function handleRoute(request, { params }) {
-  const { path = [] } = await params
-  const route = `/${path.join('/')}`
-  const method = request.method
+async function router(request, method) {
+  const url = new URL(request.url);
+  const parts = url.pathname.replace(/^\/api\/?/, '').replace(/\/$/, '').split('/');
+  const [p1, p2, p3, p4] = parts;
 
   try {
-    const db = await connectToMongo()
+    // Health
+    if (p1 === 'health' && method === 'GET') return ok({ status: 'ok', timestamp: new Date().toISOString() });
 
-    // Root endpoint - GET /api/root (since /api/ is not accessible with catch-all)
-    if (route === '/root' && method === 'GET') {
-      return handleCORS(NextResponse.json({ message: "Hello World" }))
+    // Auth
+    if (p1 === 'auth' || p1 === 'admin' && p2 === 'auth') {
+      if (p1 === 'auth' && p2 === 'register' && method === 'POST') return register(request);
+      if (p1 === 'auth' && p2 === 'login' && method === 'POST') return login(request);
+      if (p1 === 'auth' && p2 === 'google' && method === 'POST') return googleAuth(request);
+      if (p1 === 'auth' && p2 === 'logout' && method === 'POST') return logout(request);
+      if (p1 === 'auth' && p2 === 'me' && method === 'GET') return me(request);
     }
-    // Root endpoint - GET /api/root (since /api/ is not accessible with catch-all)
-    if (route === '/' && method === 'GET') {
-      return handleCORS(NextResponse.json({ message: "Hello World" }))
+    if (p1 === 'admin' && p2 === 'login' && method === 'POST') return adminLogin(request);
+
+    // Products
+    if (p1 === 'products' && !p2 && method === 'GET') return listProducts(request);
+    if (p1 === 'products' && p2 && method === 'GET') return getProduct(request, { id: p2 });
+    if (p1 === 'categories' && method === 'GET') return listCategories(request);
+
+    // Orders (customer)
+    if (p1 === 'orders' && !p2 && method === 'POST') {
+      const { user, error } = requireAuth(request); if (error) return error;
+      return createOrder(request, { user });
     }
-
-    // Status endpoints - POST /api/status
-    if (route === '/status' && method === 'POST') {
-      const body = await request.json()
-      
-      if (!body.client_name) {
-        return handleCORS(NextResponse.json(
-          { error: "client_name is required" }, 
-          { status: 400 }
-        ))
-      }
-
-      const statusObj = {
-        id: uuidv4(),
-        client_name: body.client_name,
-        timestamp: new Date()
-      }
-
-      await db.collection('status_checks').insertOne(statusObj)
-      return handleCORS(NextResponse.json(statusObj))
+    if (p1 === 'orders' && !p2 && method === 'GET') {
+      const { user, error } = requireAuth(request); if (error) return error;
+      return listMyOrders(request, { user });
     }
 
-    // Status endpoints - GET /api/status
-    if (route === '/status' && method === 'GET') {
-      const statusChecks = await db.collection('status_checks')
-        .find({})
-        .limit(1000)
-        .toArray()
-
-      // Remove MongoDB's _id field from response
-      const cleanedStatusChecks = statusChecks.map(({ _id, ...rest }) => rest)
-      
-      return handleCORS(NextResponse.json(cleanedStatusChecks))
+    // Payments
+    if (p1 === 'payments' && p2 === 'create-order' && method === 'POST') {
+      const { user, error } = requireAuth(request); if (error) return error;
+      return createPaymentOrder(request, { user });
+    }
+    if (p1 === 'payments' && p2 === 'verify' && method === 'POST') {
+      const { user, error } = requireAuth(request); if (error) return error;
+      return verifyPayment(request, { user });
     }
 
-    // Route not found
-    return handleCORS(NextResponse.json(
-      { error: `Route ${route} not found` }, 
-      { status: 404 }
-    ))
+    // Admin routes
+    if (p1 === 'admin') {
+      const { user, error } = requireAdmin(request); if (error) return error;
+      if (p2 === 'dashboard' && method === 'GET') return dashboardStats(request);
+      if (p2 === 'orders' && !p3 && method === 'GET') return adminListOrders(request);
+      if (p2 === 'orders' && p3 && method === 'PATCH') return adminUpdateOrderStatus(request, { id: p3 });
+      if (p2 === 'customers' && method === 'GET') return adminListCustomers(request);
+      if (p2 === 'payments' && method === 'GET') return adminListPayments(request);
+      if (p2 === 'inventory' && !p3 && method === 'GET') return adminListInventory(request);
+      if (p2 === 'inventory' && p3 && method === 'PATCH') return adminUpdateInventory(request, { id: p3 });
+      if (p2 === 'products' && !p3 && method === 'POST') return adminCreateProduct(request);
+      if (p2 === 'products' && p3 && method === 'PATCH') return adminUpdateProduct(request, { id: p3 });
+      if (p2 === 'products' && p3 && method === 'DELETE') return adminDeleteProduct(request, { id: p3 });
+    }
 
-  } catch (error) {
-    console.error('API Error:', error)
-    return handleCORS(NextResponse.json(
-      { error: "Internal server error" }, 
-      { status: 500 }
-    ))
+    return NextResponse.json({ success: false, message: `Route not found: ${method} /api/${parts.join('/')}` }, { status: 404 });
+  } catch (e) {
+    console.error('API error:', e);
+    return NextResponse.json({ success: false, message: e.message || 'Server error' }, { status: 500 });
   }
 }
 
-// Export all HTTP methods
-export const GET = handleRoute
-export const POST = handleRoute
-export const PUT = handleRoute
-export const DELETE = handleRoute
-export const PATCH = handleRoute
+export const GET = (req) => router(req, 'GET');
+export const POST = (req) => router(req, 'POST');
+export const PATCH = (req) => router(req, 'PATCH');
+export const PUT = (req) => router(req, 'PUT');
+export const DELETE = (req) => router(req, 'DELETE');
