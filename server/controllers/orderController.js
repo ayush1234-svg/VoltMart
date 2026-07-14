@@ -53,13 +53,13 @@ export async function createOrder(request, { user }) {
 
 export async function listMyOrders(request, { user }) {
   await connectDB();
-  const orders = await Order.find({ customerId: user.id }).sort({ createdAt: -1 }).lean();
+  const orders = await Order.find({ customerId: user.id }).sort({ createdAt: -1 }).limit(100).lean();
   return ok({ orders: orders.map(serialize) });
 }
 
 export async function adminListOrders() {
   await connectDB();
-  const orders = await Order.find().sort({ createdAt: -1 }).lean();
+  const orders = await Order.find().sort({ createdAt: -1 }).limit(500).lean();
   return ok({ orders: orders.map(serialize) });
 }
 
@@ -77,9 +77,9 @@ export async function adminUpdateOrderStatus(request, { id }) {
 export async function dashboardStats() {
   await connectDB();
   const [orders, users, products] = await Promise.all([
-    Order.find({ paymentStatus: 'Paid' }).lean(),
+    Order.find({ paymentStatus: 'Paid' }).select('amount').limit(5000).lean(),
     User.countDocuments({ role: 'customer' }),
-    Product.find().lean(),
+    Product.find().select('_id name category stock').limit(1000).lean(),
   ]);
   const revenue = orders.reduce((s, o) => s + (o.amount || 0), 0);
   const lowStock = products.filter((p) => p.stock < 15).length;
@@ -95,9 +95,9 @@ export async function dashboardStats() {
 
 export async function adminListCustomers() {
   await connectDB();
-  const users = await User.find({ role: 'customer' }).sort({ createdAt: -1 }).lean();
+  const users = await User.find({ role: 'customer' }).sort({ createdAt: -1 }).limit(500).lean();
   // Compute order stats
-  const orders = await Order.find().lean();
+  const orders = await Order.find().select('customerId amount').limit(10000).lean();
   const byCustomer = orders.reduce((acc, o) => {
     acc[o.customerId] = acc[o.customerId] || { orders: 0, spending: 0 };
     acc[o.customerId].orders += 1;
@@ -115,6 +115,6 @@ export async function adminListCustomers() {
 
 export async function adminListPayments() {
   await connectDB();
-  const payments = await Payment.find().sort({ createdAt: -1 }).lean();
+  const payments = await Payment.find().sort({ createdAt: -1 }).limit(500).lean();
   return ok({ payments: payments.map((p) => ({ id: p._id, orderId: p.orderId, customer: p.customer, amount: p.amount, method: p.method, status: p.status, date: (p.createdAt || new Date()).toISOString().slice(0, 10) })) });
 }

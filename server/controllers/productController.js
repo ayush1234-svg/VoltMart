@@ -23,7 +23,7 @@ export async function listProducts(request) {
   if (maxPrice) filter.price = { $lte: maxPrice };
   if (q) filter.name = { $regex: q, $options: 'i' };
   const sortMap = { 'price-low': { price: 1 }, 'price-high': { price: -1 }, rating: { rating: -1 }, popular: { reviews: -1 } };
-  const products = await Product.find(filter).sort(sortMap[sort] || {}).lean();
+  const products = await Product.find(filter).sort(sortMap[sort] || {}).limit(500).lean();
   return ok({ products: products.map(serialize) });
 }
 
@@ -64,7 +64,7 @@ export async function adminDeleteProduct(_req, { id }) {
 
 export async function adminListInventory() {
   await ensureSeed();
-  const products = await Product.find().lean();
+  const products = await Product.find().limit(1000).lean();
   return ok({
     inventory: products.map((p) => ({
       id: p._id,
