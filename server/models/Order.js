@@ -27,6 +27,7 @@ const OrderSchema = new mongoose.Schema({
   razorpayOrderId: String,
   razorpayPaymentId: String,
   razorpaySignature: String,
+  stockDeducted: { type: Boolean, default: false },
 }, { timestamps: true, _id: false });
 
 export const Order = mongoose.models.Order || mongoose.model('Order', OrderSchema);

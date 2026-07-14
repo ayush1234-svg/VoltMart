@@ -39,13 +39,7 @@ export async function verifyPayment(request, { user }) {
   order.razorpaySignature = razorpay_signature;
   await order.save();
 
-  // Reduce stock (bulk write to avoid N+1)
-  if (order.items?.length) {
-    const bulkOps = order.items.map((it) => ({
-      updateOne: { filter: { _id: it.productId }, update: { $inc: { stock: -it.quantity } } },
-    }));
-    await Product.bulkWrite(bulkOps);
-  }
+  // NOTE: Stock deduction now happens on dispatch (Out for Delivery), not at payment.
 
   // Create payment record
   await Payment.create({

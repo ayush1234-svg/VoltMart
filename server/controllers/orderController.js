@@ -70,6 +70,16 @@ export async function adminUpdateOrderStatus(request, { id }) {
   if (!order) return bad('Order not found', 404);
   if (orderStatus) order.orderStatus = orderStatus;
   if (paymentStatus) order.paymentStatus = paymentStatus;
+
+  // Deduct stock ONCE when order is dispatched (Out for Delivery)
+  if (orderStatus === 'Out for Delivery' && !order.stockDeducted && order.items?.length) {
+    const bulkOps = order.items.map((it) => ({
+      updateOne: { filter: { _id: it.productId }, update: { $inc: { stock: -it.quantity } } },
+    }));
+    await Product.bulkWrite(bulkOps);
+    order.stockDeducted = true;
+  }
+
   await order.save();
   return ok({ order: serialize(order.toObject()) });
 }
